@@ -1,0 +1,242 @@
+{
+  "model": "sshleifer/tiny-gpt2",
+  "prompt": "The adaptive runtime",
+  "new_tokens": 8,
+  "baseline": {
+    "elapsed_seconds": 0.00780220003798604,
+    "tokens": 8,
+    "tokens_per_second": 1025.351818852496,
+    "output_ids": [
+      [
+        464,
+        29605,
+        19124,
+        5087,
+        5087,
+        5087,
+        5087,
+        5087,
+        5087,
+        5087,
+        5087
+      ]
+    ],
+    "runs": 5,
+    "latency_seconds": [
+      0.00780220003798604,
+      0.008154800045304,
+      0.009609100059606135,
+      0.012130200047977269,
+      0.018014600034803152
+    ],
+    "p50_seconds": 0.009609100059606135,
+    "p95_seconds": 0.012130200047977269,
+    "p99_seconds": 0.012130200047977269,
+    "rss_bytes": 359690240,
+    "padding_ratio": 0.0
+  },
+  "adaptive_runtime": {
+    "elapsed_seconds": 0.01941769989207387,
+    "tokens": 8,
+    "tokens_per_second": 411.99524374488493,
+    "output_ids": [
+      [
+        464,
+        29605,
+        19124,
+        5087,
+        5087,
+        5087,
+        5087,
+        5087,
+        5087,
+        5087,
+        5087
+      ]
+    ],
+    "runs": 5,
+    "latency_seconds": [
+      0.011785299982875586,
+      0.014894000021740794,
+      0.017688499996438622,
+      0.01941769989207387,
+      0.023424800019711256
+    ],
+    "p50_seconds": 0.017688499996438622,
+    "p95_seconds": 0.01941769989207387,
+    "p99_seconds": 0.01941769989207387,
+    "rss_bytes": 359755776,
+    "padding_ratio": 0.0
+  },
+  "output_equal": true,
+  "events": [
+    {
+      "timestamp": 1797757220.4539783,
+      "request_id": "benchmark",
+      "latency_seconds": 0.018412400037050247,
+      "tokens": 8,
+      "memory": {
+        "cpu_rss_bytes": 359694336,
+        "cuda_free_bytes": null,
+        "cuda_peak_bytes": null
+      }
+    },
+    {
+      "timestamp": 1797757220.477406,
+      "request_id": "benchmark",
+      "latency_seconds": 0.02327300002798438,
+      "tokens": 8,
+      "memory": {
+        "cpu_rss_bytes": 359706624,
+        "cuda_free_bytes": null,
+        "cuda_peak_bytes": null
+      }
+    },
+    {
+      "timestamp": 1797757220.4894388,
+      "request_id": "benchmark",
+      "latency_seconds": 0.011179200024344027,
+      "tokens": 8,
+      "memory": {
+        "cpu_rss_bytes": 359718912,
+        "cuda_free_bytes": null,
+        "cuda_peak_bytes": null
+      }
+    },
+    {
+      "timestamp": 1797757220.504341,
+      "request_id": "benchmark",
+      "latency_seconds": 0.014775000046938658,
+      "tokens": 8,
+      "memory": {
+        "cpu_rss_bytes": 359731200,
+        "cuda_free_bytes": null,
+        "cuda_peak_bytes": null
+      }
+    },
+    {
+      "timestamp": 1797757220.52204,
+      "request_id": "benchmark",
+      "latency_seconds": 0.017553300014697015,
+      "tokens": 8,
+      "memory": {
+        "cpu_rss_bytes": 359743488,
+        "cuda_free_bytes": null,
+        "cuda_peak_bytes": null
+      }
+    },
+    {
+      "timestamp": 1797757220.5414774,
+      "request_id": "benchmark",
+      "latency_seconds": 0.01929620001465082,
+      "tokens": 8,
+      "memory": {
+        "cpu_rss_bytes": 359755776,
+        "cuda_free_bytes": null,
+        "cuda_peak_bytes": null
+      }
+    }
+  ],
+  "quantized_adaptive_runtime": {
+    "elapsed_seconds": 0.014881100039929152,
+    "tokens": 8,
+    "tokens_per_second": 537.5946656184221,
+    "output_ids": [
+      [
+        464,
+        29605,
+        19124,
+        5087,
+        5087,
+        5087,
+        5087,
+        5087,
+        5087,
+        5087,
+        5087
+      ]
+    ],
+    "runs": 5,
+    "latency_seconds": [
+      0.014881100039929152,
+      0.01688869995996356,
+      0.01773790002334863,
+      0.024296500021591783,
+      0.03323870000895113
+    ],
+    "p50_seconds": 0.01773790002334863,
+    "p95_seconds": 0.024296500021591783,
+    "p99_seconds": 0.024296500021591783,
+    "rss_bytes": 387919872,
+    "padding_ratio": 0.0
+  },
+  "quantized_events": [
+    {
+      "timestamp": 1797757220.578681,
+      "request_id": "benchmark",
+      "latency_seconds": 0.02451149991247803,
+      "tokens": 8,
+      "memory": {
+        "cpu_rss_bytes": 387858432,
+        "cuda_free_bytes": null,
+        "cuda_peak_bytes": null
+      }
+    },
+    {
+      "timestamp": 1797757220.6030078,
+      "request_id": "benchmark",
+      "latency_seconds": 0.02417809993494302,
+      "tokens": 8,
+      "memory": {
+        "cpu_rss_bytes": 387866624,
+        "cuda_free_bytes": null,
+        "cuda_peak_bytes": null
+      }
+    },
+    {
+      "timestamp": 1797757220.6207616,
+      "request_id": "benchmark",
+      "latency_seconds": 0.0176414999878034,
+      "tokens": 8,
+      "memory": {
+        "cpu_rss_bytes": 387895296,
+        "cuda_free_bytes": null,
+        "cuda_peak_bytes": null
+      }
+    },
+    {
+      "timestamp": 1797757220.6540046,
+      "request_id": "benchmark",
+      "latency_seconds": 0.033127799979411066,
+      "tokens": 8,
+      "memory": {
+        "cpu_rss_bytes": 387903488,
+        "cuda_free_bytes": null,
+        "cuda_peak_bytes": null
+      }
+    },
+    {
+      "timestamp": 1797757220.6709085,
+      "request_id": "benchmark",
+      "latency_seconds": 0.016793000046163797,
+      "tokens": 8,
+      "memory": {
+        "cpu_rss_bytes": 387911680,
+        "cuda_free_bytes": null,
+        "cuda_peak_bytes": null
+      }
+    },
+    {
+      "timestamp": 1797757220.6857975,
+      "request_id": "benchmark",
+      "latency_seconds": 0.014788400032557547,
+      "tokens": 8,
+      "memory": {
+        "cpu_rss_bytes": 387919872,
+        "cuda_free_bytes": null,
+        "cuda_peak_bytes": null
+      }
+    }
+  ],
+  "quantized_output_equal_to_baseline": true
+}

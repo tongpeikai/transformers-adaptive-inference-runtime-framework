@@ -1,0 +1,93 @@
+{
+  "model": "sshleifer/tiny-gpt2",
+  "prompt": "The adaptive runtime",
+  "new_tokens": 8,
+  "baseline": {
+    "elapsed_seconds": 0.009860699996352196,
+    "tokens": 8,
+    "tokens_per_second": 811.3014292047693,
+    "output_ids": [
+      [
+        464,
+        29605,
+        19124,
+        5087,
+        5087,
+        5087,
+        5087,
+        5087,
+        5087,
+        5087,
+        5087
+      ]
+    ]
+  },
+  "adaptive_runtime": {
+    "elapsed_seconds": 0.007732400088571012,
+    "tokens": 8,
+    "tokens_per_second": 1034.6076132072521,
+    "output_ids": [
+      [
+        464,
+        29605,
+        19124,
+        5087,
+        5087,
+        5087,
+        5087,
+        5087,
+        5087,
+        5087,
+        5087
+      ]
+    ]
+  },
+  "output_equal": true,
+  "events": [
+    {
+      "timestamp": 1797756920.4288366,
+      "request_id": "benchmark",
+      "latency_seconds": 0.007670699968002737,
+      "tokens": 8,
+      "memory": {
+        "cpu_rss_bytes": null,
+        "cuda_free_bytes": null,
+        "cuda_peak_bytes": null
+      }
+    }
+  ],
+  "quantized_adaptive_runtime": {
+    "elapsed_seconds": 0.01033730001654476,
+    "tokens": 8,
+    "tokens_per_second": 773.8964707608436,
+    "output_ids": [
+      [
+        464,
+        29605,
+        19124,
+        5087,
+        5087,
+        5087,
+        5087,
+        5087,
+        5087,
+        5087,
+        5087
+      ]
+    ]
+  },
+  "quantized_events": [
+    {
+      "timestamp": 1797756920.4567568,
+      "request_id": "benchmark",
+      "latency_seconds": 0.010272599989548326,
+      "tokens": 8,
+      "memory": {
+        "cpu_rss_bytes": null,
+        "cuda_free_bytes": null,
+        "cuda_peak_bytes": null
+      }
+    }
+  ],
+  "quantized_output_equal_to_baseline": true
+}

@@ -1,0 +1,139 @@
+{
+  "model": "sshleifer/tiny-gpt2",
+  "prompt": "The adaptive runtime",
+  "new_tokens": 8,
+  "baseline": {
+    "elapsed_seconds": 0.011247599963098764,
+    "tokens": 8,
+    "tokens_per_second": 711.2628495186954,
+    "output_ids": [
+      [
+        464,
+        29605,
+        19124,
+        5087,
+        5087,
+        5087,
+        5087,
+        5087,
+        5087,
+        5087,
+        5087
+      ]
+    ],
+    "runs": 2,
+    "latency_seconds": [
+      0.011247599963098764,
+      0.01149010006338358
+    ],
+    "p50_seconds": 0.011247599963098764,
+    "p95_seconds": 0.011247599963098764,
+    "p99_seconds": 0.011247599963098764,
+    "rss_bytes": 359976960,
+    "padding_ratio": 0.0,
+    "ttft_seconds": 0.0043660999508574605
+  },
+  "adaptive_runtime": {
+    "elapsed_seconds": 0.026235199999064207,
+    "tokens": 8,
+    "tokens_per_second": 304.9338293699059,
+    "output_ids": [
+      [
+        464,
+        29605,
+        19124,
+        5087,
+        5087,
+        5087,
+        5087,
+        5087,
+        5087,
+        5087,
+        5087
+      ]
+    ],
+    "runs": 2,
+    "latency_seconds": [
+      0.01172980002593249,
+      0.026235199999064207
+    ],
+    "p50_seconds": 0.01172980002593249,
+    "p95_seconds": 0.01172980002593249,
+    "p99_seconds": 0.01172980002593249,
+    "rss_bytes": 359997440,
+    "padding_ratio": 0.0,
+    "ttft_seconds": 0.004158099996857345
+  },
+  "output_equal": true,
+  "events": [
+    {
+      "timestamp": 1797757600.6340237,
+      "request_id": "benchmark",
+      "latency_seconds": 0.012478900025598705,
+      "tokens": 8,
+      "memory": {
+        "cpu_rss_bytes": 359985152,
+        "cuda_free_bytes": null,
+        "cuda_peak_bytes": null
+      }
+    },
+    {
+      "timestamp": 1797757600.6457896,
+      "request_id": "benchmark",
+      "latency_seconds": 0.011570499977096915,
+      "tokens": 8,
+      "memory": {
+        "cpu_rss_bytes": 359993344,
+        "cuda_free_bytes": null,
+        "cuda_peak_bytes": null
+      }
+    },
+    {
+      "timestamp": 1797757600.6720366,
+      "request_id": "benchmark",
+      "latency_seconds": 0.02614610001910478,
+      "tokens": 8,
+      "memory": {
+        "cpu_rss_bytes": 359997440,
+        "cuda_free_bytes": null,
+        "cuda_peak_bytes": null
+      }
+    },
+    {
+      "timestamp": 1797757600.7041166,
+      "request_id": "benchmark",
+      "latency_seconds": 0.01533600001130253,
+      "tokens": 8,
+      "memory": {
+        "cpu_rss_bytes": 367579136,
+        "cuda_free_bytes": null,
+        "cuda_peak_bytes": null
+      }
+    }
+  ],
+  "batch_comparison": {
+    "request_count": 2,
+    "input_lengths": [
+      3,
+      10
+    ],
+    "padding_ratio": 0.35,
+    "fixed_batch_seconds": 0.04036039998754859,
+    "fixed_batch_tokens_per_second": 396.42818220176434,
+    "adaptive_batch_seconds": 0.01808299997355789,
+    "adaptive_batch_tokens_per_second": 884.8089378640832,
+    "result_count": 2,
+    "fixed_output_shape": [
+      2,
+      18
+    ],
+    "adaptive_output_shapes": [
+      [
+        11
+      ],
+      [
+        18
+      ]
+    ]
+  }
+}

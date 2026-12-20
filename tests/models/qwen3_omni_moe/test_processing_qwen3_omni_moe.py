@@ -1,0 +1,200 @@
+# Copyright 2025 The Qwen team, Alibaba Group and the HuggingFace Inc. team. All rights reserved.
+#
+#
+# Licensed under the Apache License, Version 2.0 (the "License");
+# you may not use this file except in compliance with the License.
+# You may obtain a copy of the License at
+#
+#     http://www.apache.org/licenses/LICENSE-2.0
+#
+# Unless required by applicable law or agreed to in writing, software
+# distributed under the License is distributed on an "AS IS" BASIS,
+# WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+# See the License for the specific language governing permissions and
+# limitations under the License.
+import inspect
+import unittest
+
+import numpy as np
+from huggingface_hub import hf_hub_download
+
+from transformers import Qwen3OmniMoeProcessor
+from transformers.testing_utils import (
+    require_torch,
+    require_torchaudio,
+    require_torchcodec_greater_or_equal,
+    require_torchvision,
+    require_vision,
+)
+from transformers.utils import is_torch_available
+
+from ...test_processing_common import ProcessorTesterMixin
+
+
+if is_torch_available():
+    import torch
+
+
+@require_vision
+@require_torch
+@require_torchaudio
+@require_torchvision
+class Qwen3OmniMoeProcessorTest(ProcessorTesterMixin, unittest.TestCase):
+    processor_class = Qwen3OmniMoeProcessor
+    # Tiny processor created with make_tiny_processor.py from "Qwen/Qwen2.5-Omni-7B"
+    tiny_model_id = "hf-internal-testing/tiny-processor-qwen3_omni_moe"
+
+    videos_unstructured_max_length = 785
+    videos_text_kwargs_max_length = 785
+    videos_text_kwargs_override_max_length = 785
+    audio_unstructured_max_length = 150
+
+    @classmethod
+    def _setup_image_processor(cls):
+        image_processor_class = cls._get_component_class_from_processor("image_processor")
+        return image_processor_class.from_pretrained(
+            cls.tiny_model_id, size={"shortest_edge": 28 * 28, "longest_edge": 56 * 56}
+        )
+
+    @classmethod
+    def _setup_video_processor(cls):
+        video_processor_class = cls._get_component_class_from_processor("video_processor")
+        return video_processor_class.from_pretrained(
+            cls.tiny_model_id, size={"shortest_edge": 28 * 28, "longest_edge": 56 * 56}
+        )
+
+    @classmethod
+    def _setup_feature_extractor(cls):
+        feature_extractor_class = cls._get_component_class_from_processor("feature_extractor")
+        # chunk_length=30s instead of the default 300s reduces input_features from
+        # (batch, 128, 30000) to (batch, 128, 3000), cutting peak memory per audio test.
+        return feature_extractor_class.from_pretrained(cls.tiny_model_id, chunk_length=30)
+
+    @property
+    def video_sampling_expectations(self):
+        return [
+            {"num_frames": 3, "fps": None, "expected_dim": 0, "output_length": 1440},
+            {"num_frames": None, "fps": 18, "expected_dim": 0, "output_length": 2160},
+            {"do_sample_frames": False, "fps": 2, "expected_dim": 0, "output_length": 4320},
+        ]
+
+    def test_audio_kwargs_are_forwarded(self):
+        processor = self.get_processor()
+        text = f"{processor.audio_bos_token}{processor.audio_token}{processor.audio_eos_token}"
+        audio = np.zeros(16000, dtype=np.float32)
+        audio_token_id = processor.tokenizer.convert_tokens_to_ids(processor.audio_token)
+        audio_kwargs = {"padding": "max_length", "max_length": 32000}
+        for kwargs, expected_frames in (({"audio_kwargs": audio_kwargs}, 200), ({}, 100)):
+            with self.subTest(kwargs=kwargs):
+                inputs = processor(text=text, audio=audio, n_window=25, **kwargs)
+                self.assertEqual(inputs["input_features"].shape, (1, 128, expected_frames))
+                self.assertEqual(inputs["input_ids"][0].count(audio_token_id), 26)
+        self.assertEqual(audio_kwargs, {"padding": "max_length", "max_length": 32000})
+        token_counts = processor._get_num_multimodal_tokens(audio_lengths=[len(audio)], n_window=25)
+        self.assertEqual(token_counts["num_audio_tokens"], [26])
+
+    def test_post_process_multimodal_output_batched_audio(self):
+        # Batched generation returns one waveform per sample, each trimmed to its own length.
+        processor = self.processor_class.__new__(self.processor_class)
+        generated_outputs = (
+            torch.ones((2, 3), dtype=torch.long),
+            [torch.arange(6, dtype=torch.float32), torch.arange(6, 10, dtype=torch.float32)],
+        )
+
+        audio_outputs = processor.post_process_multimodal_output(generated_outputs, generation_mode="audio")
+
+        self.assertEqual(len(audio_outputs), 2)
+        self.assertTrue(np.array_equal(audio_outputs[0], np.arange(6, dtype=np.float32)))
+        self.assertTrue(np.array_equal(audio_outputs[1], np.arange(6, 10, dtype=np.float32)))
+
+    def test_post_process_multimodal_output_single_audio(self):
+        # Single-sample generation returns a lone `[1, 1, num_samples]` tensor, not a list.
+        processor = self.processor_class.__new__(self.processor_class)
+        generated_outputs = (
+            torch.ones((1, 3), dtype=torch.long),
+            torch.arange(6, dtype=torch.float32).reshape(1, 1, 6),
+        )
+
+        audio_outputs = processor.post_process_multimodal_output(generated_outputs, generation_mode="audio")
+
+        self.assertEqual(len(audio_outputs), 1)
+        self.assertTrue(np.array_equal(audio_outputs[0], np.arange(6, dtype=np.float32)))
+
+    @require_torchcodec_greater_or_equal("0.17.0")
+    def test_chat_template_audio_from_video(self):
+        processor = self.get_processor()
+        if processor.chat_template is None:
+            self.skipTest("Processor has no chat template")
+
+        signature = inspect.signature(processor.__call__)
+        if "videos" not in {*signature.parameters.keys()} or (
+            signature.parameters.get("videos") is not None
+            and signature.parameters["videos"].annotation == inspect._empty
+        ):
+            self.skipTest(f"{self.processor_class} does not support video inputs")
+
+        if "feature_extractor" not in self.processor_class.get_attributes():
+            self.skipTest(f"feature_extractor attribute not present in {self.processor_class}")
+
+        video_file_path = hf_hub_download(
+            repo_id="hf-internal-testing/test-videos", filename="sample_demo_1_320x240.mp4", repo_type="dataset"
+        )
+        messages = [
+            {
+                "role": "user",
+                "content": [
+                    {"type": "video", "path": video_file_path},
+                    {"type": "text", "text": "Which of these animals is making the sound?"},
+                ],
+            },
+            {
+                "role": "assistant",
+                "content": [{"type": "text", "text": "It is a cow."}],
+            },
+            {
+                "role": "user",
+                "content": [
+                    {"type": "text", "text": "Tell me all about this animal."},
+                ],
+            },
+        ]
+
+        formatted_prompt = processor.apply_chat_template([messages], add_generation_prompt=True, tokenize=False)
+        self.assertEqual(len(formatted_prompt), 1)  # batch size=1
+
+        out_dict = processor.apply_chat_template(
+            messages,
+            add_generation_prompt=True,
+            tokenize=True,
+            return_dict=True,
+            return_tensors="pt",
+            load_audio_from_video=True,
+        )
+        self.assertTrue(self.audio_input_name in out_dict)
+        self.assertTrue(self.videos_input_name in out_dict)
+
+        # should always have input_ids and attention_mask
+        self.assertEqual(len(out_dict["input_ids"]), 1)  # batch-size=1
+        self.assertEqual(len(out_dict["attention_mask"]), 1)  # batch-size=1
+        self.assertEqual(len(out_dict[self.audio_input_name]), 1)  # 1 audio in the conversation
+        self.assertEqual(len(out_dict[self.videos_input_name]), 10800)  # 1 video in the conversation
+
+    def test_load_audio_from_video_with_decoded_audio(self):
+        processor = self.get_processor()
+        video = np.random.randint(255, size=(4, 112, 112, 3), dtype=np.uint8)
+        audio = [np.zeros(48000, dtype=np.float32), np.zeros(32000, dtype=np.float32)]
+        text = (
+            f"{processor.audio_bos_token}{processor.audio_token}{processor.audio_eos_token}"
+            f"{processor.vision_bos_token}{processor.video_token}{processor.vision_eos_token}"
+        )
+        inputs = processor(
+            text=text, videos=[video], audio=audio, load_audio_from_video=True, audio_from_video_indices=[None, 0]
+        )
+        deprecated_inputs = processor(
+            text=text, videos=[video], audio=audio, use_audio_in_video=True, audio_from_video_indices=[None, 0]
+        )
+        self.assertListEqual(inputs["input_ids"], deprecated_inputs["input_ids"])
+
+        audio_token_id = processor.tokenizer.convert_tokens_to_ids(processor.audio_token)
+        num_audio_tokens = processor._get_num_multimodal_tokens(audio_lengths=[48000, 32000])["num_audio_tokens"]
+        self.assertEqual(inputs["input_ids"][0].count(audio_token_id), sum(num_audio_tokens))

@@ -1,0 +1,98 @@
+# Copyright 2023 The HuggingFace Inc. team. All rights reserved.
+#
+# Licensed under the Apache License, Version 2.0 (the "License");
+# you may not use this file except in compliance with the License.
+# You may obtain a copy of the License at
+#
+#     http://www.apache.org/licenses/LICENSE-2.0
+#
+# Unless required by applicable law or agreed to in writing, software
+# distributed under the License is distributed on an "AS IS" BASIS,
+# WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+# See the License for the specific language governing permissions and
+# limitations under the License.
+
+import unittest
+
+from transformers import RTDetrResNetConfig
+from transformers.testing_utils import require_torch
+from transformers.utils.import_utils import is_torch_available
+
+from ..._helpers import floats_tensor, ids_tensor
+from ...model_tester_config import ModelTesterConfigMixin
+from ...test_backbone_common import BackboneTesterMixin
+
+
+if is_torch_available():
+    from transformers import RTDetrResNetBackbone
+
+
+class RTDetrResNetModelTester(ModelTesterConfigMixin):
+    defaults = {}
+
+    small_config_overrides = {
+        "batch_size": 3,
+        "image_size": 32,
+        "num_channels": 3,
+        "embeddings_size": 10,
+        "hidden_sizes": [10, 20, 30, 40],
+        "depths": [1, 1, 2, 1],
+        "is_training": True,
+        "use_labels": True,
+        "hidden_act": "relu",
+        "num_labels": 3,
+        "scope": None,
+        "out_features": ["stage2", "stage3", "stage4"],
+        "out_indices": [2, 3, 4],
+    }
+
+    @classmethod
+    def get_small_config_defaults(cls, **kwargs):
+        values = super().get_small_config_defaults(**kwargs)
+        values["num_stages"] = len(values["hidden_sizes"])
+        return values
+
+    def __init__(self, parent, **kwargs):
+        self.parent = parent
+        for key, value in self.get_small_config_defaults(**kwargs).items():
+            setattr(self, key, value)
+
+    def prepare_config_and_inputs(self):
+        pixel_values = floats_tensor([self.batch_size, self.num_channels, self.image_size, self.image_size])
+
+        labels = None
+        if self.use_labels:
+            labels = ids_tensor([self.batch_size], self.num_labels)
+
+        config = self.get_config()
+        return config, pixel_values, labels
+
+    def get_config(self):
+        return RTDetrResNetConfig(
+            num_channels=self.num_channels,
+            embeddings_size=self.embeddings_size,
+            hidden_sizes=self.hidden_sizes,
+            depths=self.depths,
+            hidden_act=self.hidden_act,
+            num_labels=self.num_labels,
+            out_features=self.out_features,
+            out_indices=self.out_indices,
+        )
+
+    def prepare_config_and_inputs_for_common(self):
+        config_and_inputs = self.prepare_config_and_inputs()
+        config, pixel_values, labels = config_and_inputs
+        inputs_dict = {"pixel_values": pixel_values}
+        return config, inputs_dict
+
+
+@require_torch
+class RTDetrResNetBackboneTest(BackboneTesterMixin, unittest.TestCase):
+    model_tester_class = RTDetrResNetModelTester
+
+    all_model_classes = (RTDetrResNetBackbone,) if is_torch_available() else ()
+    has_attentions = False
+    config_class = RTDetrResNetConfig
+
+    def setUp(self):
+        self.model_tester = RTDetrResNetModelTester(self)
