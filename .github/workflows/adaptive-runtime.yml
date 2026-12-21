@@ -7,5 +7,5 @@ jobs:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5
         with: {python-version: '3.11'}
-      - run: pip install -e .[torch] pytest
+      - run: pip install -e .[torch] pytest pytest-xdist
       - run: pytest tests/test_adaptive_runtime.py -q
