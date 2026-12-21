@@ -43,23 +43,53 @@ class RuntimeRequest:
 
 
 class AdaptiveScheduler:
-    """FIFO admission with EWMA cost, aging, and a bounded concurrency gate."""
+    """Bounded scheduler whose EWMA/aging priority selects the next waiter."""
 
     def __init__(self, config: RuntimeConfig):
-        self.config, self._semaphore = config, threading.BoundedSemaphore(config.max_concurrency)
+        self.config = config
+        self._active = 0
+        self._condition = threading.Condition()
+        self._sequence = 0
+        self._pending: list[tuple[int, RuntimeRequest]] = []
         self.ewma_seconds_per_token = 0.01
 
     def priority(self, request: RuntimeRequest, now: float | None = None) -> float:
         now = time.monotonic() if now is None else now
-        length = int(request.input_ids.shape[-1]) if hasattr(request.input_ids, "shape") else len(request.input_ids)
+        length = self._sequence_length(request.input_ids)
         age = max(0.0, now - request.submitted_at)
         return age + (length + request.max_new_tokens) * self.ewma_seconds_per_token
 
-    def admit(self, timeout: float | None = None) -> bool:
-        return self._semaphore.acquire(timeout=timeout)
+    @staticmethod
+    def _sequence_length(input_ids: Any) -> int:
+        return int(input_ids.shape[-1]) if hasattr(input_ids, "shape") else len(input_ids)
+
+    def admit(self, request: RuntimeRequest | None = None, timeout: float | None = None) -> bool:
+        if request is None:
+            request = RuntimeRequest([], 0)
+        deadline = None if timeout is None else time.monotonic() + timeout
+        with self._condition:
+            sequence = self._sequence
+            self._sequence += 1
+            self._pending.append((sequence, request))
+            while True:
+                ordered = sorted(self._pending, key=lambda item: (-self.priority(item[1]), item[0]))
+                if self._active < self.config.max_concurrency and ordered and ordered[0][0] == sequence:
+                    self._pending.remove((sequence, request))
+                    self._active += 1
+                    return True
+                if deadline is not None:
+                    remaining = deadline - time.monotonic()
+                    if remaining <= 0:
+                        self._pending.remove((sequence, request))
+                        return False
+                    self._condition.wait(remaining)
+                else:
+                    self._condition.wait()
 
     def release(self) -> None:
-        self._semaphore.release()
+        with self._condition:
+            self._active -= 1
+            self._condition.notify_all()
 
     def observe(self, seconds: float, tokens: int) -> None:
         if tokens > 0:
@@ -73,16 +103,21 @@ class AdaptiveBatcher:
     def __init__(self, max_batch_tokens: int = 2048):
         self.max_batch_tokens = max_batch_tokens
 
+    @staticmethod
+    def _sequence_length(input_ids: Any) -> int:
+        return int(input_ids.shape[-1]) if hasattr(input_ids, "shape") else len(input_ids)
+
     def make_batches(self, requests: Iterable[RuntimeRequest]) -> list[list[RuntimeRequest]]:
-        ordered = sorted(enumerate(requests), key=lambda x: (len(x[1].input_ids), x[0]))
-        batches, current, tokens = [], [], 0
+        ordered = sorted(enumerate(requests), key=lambda x: (self._sequence_length(x[1].input_ids), x[0]))
+        batches, current = [], []
         for _, request in ordered:
-            length = len(request.input_ids)
-            if current and tokens + length > self.max_batch_tokens:
+            candidate = current + [request]
+            prompt_lengths = [self._sequence_length(item.input_ids) for item in candidate]
+            cost = len(candidate) * (max(prompt_lengths) + max(item.max_new_tokens for item in candidate))
+            if current and cost > self.max_batch_tokens:
                 batches.append(current)
-                current, tokens = [], 0
+                current = []
             current.append(request)
-            tokens += length
         if current:
             batches.append(current)
         return batches
@@ -94,16 +129,23 @@ class AdaptiveBatcher:
 
     @staticmethod
     def restore(results: Iterable[Any], requests: Iterable[RuntimeRequest]) -> list[Any]:
-        pairs = sorted(zip(requests, results), key=lambda x: x[0].request_id)
-        return [result for _, result in pairs]
+        """Return results in the same order as the supplied request sequence."""
+        return list(results)
 
 
 class CacheBudgetManager:
     """Estimates KV memory for admission; native Cache remains model-owned."""
 
     @staticmethod
-    def estimate_bytes(layers: int, kv_heads: int, head_dim: int, tokens: int, dtype_bytes: int = 2) -> int:
-        return 2 * layers * kv_heads * head_dim * tokens * dtype_bytes
+    def estimate_bytes(
+        layers: int,
+        kv_heads: int,
+        head_dim: int,
+        tokens: int,
+        dtype_bytes: int = 2,
+        batch_size: int = 1,
+    ) -> int:
+        return 2 * layers * batch_size * kv_heads * head_dim * tokens * dtype_bytes
 
     def admit(self, estimate: int, budget: int | None) -> bool:
         return budget is None or estimate <= budget
@@ -237,7 +279,7 @@ class AdaptiveRuntime:
     def generate(self, model: Any, *, request: RuntimeRequest, **kwargs: Any) -> Any:
         if not self.config.enabled:
             return model.generate(request.input_ids, max_new_tokens=request.max_new_tokens, **kwargs)
-        if not self.scheduler.admit(timeout=0):
+        if not self.scheduler.admit(request, timeout=0):
             raise RuntimeError("adaptive runtime concurrency limit reached")
         started = time.monotonic()
         request.deadline = request.deadline or (
@@ -260,7 +302,14 @@ class AdaptiveRuntime:
                 length = (
                     int(request.input_ids.shape[-1]) if hasattr(request.input_ids, "shape") else len(request.input_ids)
                 )
-                estimate = CacheBudgetManager.estimate_bytes(layers, heads, dimension, length + request.max_new_tokens)
+                dtype_bytes = 2
+                try:
+                    dtype_bytes = next(model.parameters()).element_size()
+                except (AttributeError, StopIteration):
+                    pass
+                estimate = CacheBudgetManager.estimate_bytes(
+                    layers, heads, dimension, length + request.max_new_tokens, dtype_bytes, 1
+                )
                 if not self.cache_manager.admit(estimate, self.config.cache_budget_bytes):
                     raise MemoryError(f"KV cache budget rejected request: estimated {estimate} bytes")
             if request.deadline is not None or request.cancelled:
@@ -269,6 +318,7 @@ class AdaptiveRuntime:
                 except ImportError:
                     torch = None
                 controller = DecodingController(request)
+                adaptive_decoding = self.config.adaptive_decoding
 
                 class _Guard:
                     def __call__(self, input_ids: Any, scores: Any) -> Any:
@@ -278,7 +328,7 @@ class AdaptiveRuntime:
                             else len(request.input_ids)
                         )
                         reason = controller.check(max(0, int(input_ids.shape[-1]) - prompt_length))
-                        if reason == "budget" and not self.config.adaptive_decoding:
+                        if reason == "budget" and not adaptive_decoding:
                             reason = None
                         if torch is None:
                             return False
@@ -329,7 +379,12 @@ class AdaptiveRuntime:
         token_count = 0
         for index, request in indexed + [(None, None)]:
             length = 0 if request is None else int(request.input_ids.shape[-1])
-            if batch and (request is None or token_count + length > self.config.max_batch_tokens):
+            candidate = batch + ([] if request is None else [(index, request)])
+            candidate_lengths = [int(item.input_ids.shape[-1]) for _, item in candidate]
+            candidate_cost = len(candidate) * (
+                max(candidate_lengths, default=0) + max((item.max_new_tokens for _, item in candidate), default=0)
+            )
+            if batch and (request is None or candidate_cost > self.config.max_batch_tokens):
                 ids = [item.input_ids.squeeze(0) for _, item in batch]
                 max_length = max(int(item.shape[-1]) for item in ids)
                 padded = torch.full((len(ids), max_length), pad_token_id, dtype=ids[0].dtype, device=ids[0].device)

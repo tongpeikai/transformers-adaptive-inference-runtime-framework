@@ -14,6 +14,12 @@ See the License for the specific language governing permissions and
 limitations under the License.
 -->
 
+# Transformers Adaptive Inference Runtime Framework
+
+An opt-in runtime layer for predictable Transformer inference. It adds adaptive token-budget scheduling, length-aware batching, KV-cache budget admission, explicit decoding control, deadline and cancellation guards, memory supervision, and bounded performance attribution while preserving the native Transformers `generate` and Cache APIs.
+
+The implementation, focused tests, reproducibility benchmark, and raw measurements are included in this repository. The latest short CPU validation uses a locally cached `sshleifer/tiny-gpt2` checkpoint; results are not presented as universal speedups. See [`docs/ARCHITECTURE.md`](docs/ARCHITECTURE.md) and [`docs/EXPERIMENT_REPORT.md`](docs/EXPERIMENT_REPORT.md) for methodology, negative results, and limitations. The upstream Transformers source, Apache-2.0 license, and attribution notices remain unchanged.
+
 <p align="center">
   <picture>
     <source media="(prefers-color-scheme: dark)" srcset="https://huggingface.co/datasets/huggingface/documentation-images/raw/main/transformers-logo-dark.svg">

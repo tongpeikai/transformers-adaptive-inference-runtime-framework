@@ -20,13 +20,17 @@ def test_cache_estimate_and_budget():
     manager = CacheBudgetManager()
     assert manager.admit(estimate, estimate)
     assert not manager.admit(estimate + 1, estimate)
+    assert CacheBudgetManager.estimate_bytes(2, 4, 8, 10, 4, 2) == estimate * 4
 
 
 def test_batching_padding_and_order_restore():
-    requests = [RuntimeRequest([1] * 5, 2, "b"), RuntimeRequest([1] * 2, 2, "a")]
+    requests = [
+        RuntimeRequest(torch.ones((1, 5), dtype=torch.long), 2, "b"),
+        RuntimeRequest(torch.ones((1, 2), dtype=torch.long), 2, "a"),
+    ]
     assert [len(batch) for batch in AdaptiveBatcher(6).make_batches(requests)] == [1, 1]
     assert AdaptiveBatcher.padding_ratio([2, 4]) == 0.25
-    assert AdaptiveBatcher.restore(["B", "A"], requests) == ["A", "B"]
+    assert AdaptiveBatcher.restore(["B", "A"], requests) == ["B", "A"]
 
 
 def test_scheduler_and_decoding_cancellation():
@@ -38,6 +42,9 @@ def test_scheduler_and_decoding_cancellation():
     scheduler.release()
     request.cancelled.set()
     assert DecodingController(request).check(0) == "cancelled"
+    assert scheduler.priority(RuntimeRequest(torch.ones((1, 8)), 1)) > scheduler.priority(
+        RuntimeRequest(torch.ones((1, 1)), 1)
+    )
 
 
 def test_deadline_is_monotonic():
@@ -53,6 +60,9 @@ def test_real_generate_wrapper_and_budget_rejection():
 
     class Model:
         config = Config()
+
+        def parameters(self):
+            yield torch.zeros(1, dtype=torch.float32)
 
         def generate(self, input_ids, **kwargs):
             return input_ids
@@ -94,3 +104,12 @@ def test_real_length_aware_batch_generation_restores_order():
     )
     assert results[0].tolist() == [11, 12, 13]
     assert results[1].tolist() == [10, 14]
+
+
+def test_batch_cost_accounts_for_padding_and_generation_budget():
+    requests = [
+        RuntimeRequest(torch.ones((1, 4), dtype=torch.long), 4, "a"),
+        RuntimeRequest(torch.ones((1, 1), dtype=torch.long), 1, "b"),
+    ]
+    batches = AdaptiveBatcher(10).make_batches(requests)
+    assert [len(batch) for batch in batches] == [1, 1]

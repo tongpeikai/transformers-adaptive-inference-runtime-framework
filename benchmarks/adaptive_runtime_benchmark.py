@@ -46,13 +46,11 @@ def main():
         return {
             "elapsed_seconds": elapsed,
             "tokens": int(output.shape[-1] - inputs.input_ids.shape[-1]),
-            "tokens_per_second": args.new_tokens / elapsed,
+            "tokens_per_second": int(output.shape[-1] - inputs.input_ids.shape[-1]) / elapsed,
             "output_ids": output.tolist(),
         }
 
-    def measure(runtime=None, target_model=model):
-        run(runtime, target_model)  # warmup
-        samples = [run(runtime, target_model) for _ in range(args.runs)]
+    def summarize(samples):
         latencies = sorted(sample["elapsed_seconds"] for sample in samples)
 
         def index(fraction):
@@ -67,6 +65,19 @@ def main():
         result["rss_bytes"] = __import__("psutil").Process().memory_info().rss
         result["padding_ratio"] = 0.0
         return result
+
+    def measure_pair():
+        run(None)
+        run(runtime)
+        baseline_samples, adaptive_samples = [], []
+        for index in range(args.runs):
+            if index % 2 == 0:
+                baseline_samples.append(run(None))
+                adaptive_samples.append(run(runtime))
+            else:
+                adaptive_samples.append(run(runtime))
+                baseline_samples.append(run(None))
+        return summarize(baseline_samples), summarize(adaptive_samples)
 
     def measure_ttft(runtime=None, target_model=model):
         from transformers import TextIteratorStreamer
@@ -90,14 +101,15 @@ def main():
 
         worker = threading.Thread(target=generate)
         worker.start()
-        next(iter(streamer))
+        for chunk in streamer:
+            if chunk:
+                break
         ttft = time.perf_counter() - started
         worker.join()
         return ttft
 
-    baseline = measure()
     runtime = AdaptiveRuntime(RuntimeConfig())
-    optimized = measure(runtime)
+    baseline, optimized = measure_pair()
     baseline["ttft_seconds"] = measure_ttft()
     optimized["ttft_seconds"] = measure_ttft(runtime)
     result = {
@@ -129,9 +141,11 @@ def main():
         RuntimeRequest(batch_inputs.input_ids[i : i + 1, -lengths[i] :], args.new_tokens, f"batch-{i}")
         for i in range(len(lengths))
     ]
+    batch_runtime = AdaptiveRuntime(RuntimeConfig(max_batch_tokens=20))
+    adaptive_bucket_sizes = [len(batch) for batch in batch_runtime.batcher.make_batches(batch_requests)]
     adaptive_batch_start = time.perf_counter()
     with torch.inference_mode():
-        adaptive_batch_output = runtime.generate_batch(
+        adaptive_batch_output = batch_runtime.generate_batch(
             model, requests=batch_requests, pad_token_id=tokenizer.pad_token_id
         )
     adaptive_batch_elapsed = time.perf_counter() - adaptive_batch_start
@@ -143,6 +157,7 @@ def main():
         "fixed_batch_tokens_per_second": len(batch_requests) * args.new_tokens / fixed_elapsed,
         "adaptive_batch_seconds": adaptive_batch_elapsed,
         "adaptive_batch_tokens_per_second": len(batch_requests) * args.new_tokens / adaptive_batch_elapsed,
+        "adaptive_bucket_sizes": adaptive_bucket_sizes,
         "result_count": len(adaptive_batch_output),
         "fixed_output_shape": list(fixed_batch_output.shape),
         "adaptive_output_shapes": [list(output.shape) for output in adaptive_batch_output],
@@ -152,7 +167,8 @@ def main():
             copy.deepcopy(model), {torch.nn.Linear}, dtype=torch.qint8
         ).eval()
         quant_runtime = AdaptiveRuntime(RuntimeConfig())
-        result["quantized_adaptive_runtime"] = measure(quant_runtime, quantized_model)
+        quantized_samples = [run(quant_runtime, quantized_model) for _ in range(args.runs)]
+        result["quantized_adaptive_runtime"] = summarize(quantized_samples)
         result["quantized_events"] = quant_runtime.attributor.events
         result["quantized_output_equal_to_baseline"] = (
             baseline["output_ids"] == result["quantized_adaptive_runtime"]["output_ids"]

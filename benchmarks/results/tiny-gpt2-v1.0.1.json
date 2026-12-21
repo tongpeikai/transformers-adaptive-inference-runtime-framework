@@ -1,0 +1,182 @@
+{
+  "model": "C:\\Users\\admin\\.cache\\huggingface\\hub\\models--sshleifer--tiny-gpt2\\snapshots\\5f91d94bd9cd7190a9f3216ff93cd1dd95f2c7be",
+  "prompt": "The adaptive runtime",
+  "new_tokens": 8,
+  "baseline": {
+    "elapsed_seconds": 0.011449499987065792,
+    "tokens": 8,
+    "tokens_per_second": 698.7204689320404,
+    "output_ids": [
+      [
+        464,
+        29605,
+        19124,
+        5087,
+        5087,
+        5087,
+        5087,
+        5087,
+        5087,
+        5087,
+        5087
+      ]
+    ],
+    "runs": 5,
+    "latency_seconds": [
+      0.007736500003375113,
+      0.008865100098773837,
+      0.010194300091825426,
+      0.011426000040955842,
+      0.011449499987065792
+    ],
+    "p50_seconds": 0.010194300091825426,
+    "p95_seconds": 0.011426000040955842,
+    "p99_seconds": 0.011426000040955842,
+    "rss_bytes": 355426304,
+    "padding_ratio": 0.0,
+    "ttft_seconds": 0.006276000058278441
+  },
+  "adaptive_runtime": {
+    "elapsed_seconds": 0.013330199988558888,
+    "tokens": 8,
+    "tokens_per_second": 600.1410336578806,
+    "output_ids": [
+      [
+        464,
+        29605,
+        19124,
+        5087,
+        5087,
+        5087,
+        5087,
+        5087,
+        5087,
+        5087,
+        5087
+      ]
+    ],
+    "runs": 5,
+    "latency_seconds": [
+      0.007960600079968572,
+      0.00808800000231713,
+      0.010933900019153953,
+      0.011046100058592856,
+      0.013330199988558888
+    ],
+    "p50_seconds": 0.010933900019153953,
+    "p95_seconds": 0.011046100058592856,
+    "p99_seconds": 0.011046100058592856,
+    "rss_bytes": 355426304,
+    "padding_ratio": 0.0,
+    "ttft_seconds": 0.004218599991872907
+  },
+  "output_equal": true,
+  "events": [
+    {
+      "timestamp": 1797834340.4584348,
+      "request_id": "benchmark",
+      "latency_seconds": 0.007985700038261712,
+      "tokens": 8,
+      "memory": {
+        "cpu_rss_bytes": 355332096,
+        "cuda_free_bytes": null,
+        "cuda_peak_bytes": null
+      }
+    },
+    {
+      "timestamp": 1797834340.4782517,
+      "request_id": "benchmark",
+      "latency_seconds": 0.010827400023117661,
+      "tokens": 8,
+      "memory": {
+        "cpu_rss_bytes": 355344384,
+        "cuda_free_bytes": null,
+        "cuda_peak_bytes": null
+      }
+    },
+    {
+      "timestamp": 1797834340.4893072,
+      "request_id": "benchmark",
+      "latency_seconds": 0.010948200011625886,
+      "tokens": 8,
+      "memory": {
+        "cpu_rss_bytes": 355348480,
+        "cuda_free_bytes": null,
+        "cuda_peak_bytes": null
+      }
+    },
+    {
+      "timestamp": 1797834340.5164638,
+      "request_id": "benchmark",
+      "latency_seconds": 0.007867999956943095,
+      "tokens": 8,
+      "memory": {
+        "cpu_rss_bytes": 355377152,
+        "cuda_free_bytes": null,
+        "cuda_peak_bytes": null
+      }
+    },
+    {
+      "timestamp": 1797834340.5245538,
+      "request_id": "benchmark",
+      "latency_seconds": 0.007975699962116778,
+      "tokens": 8,
+      "memory": {
+        "cpu_rss_bytes": 355393536,
+        "cuda_free_bytes": null,
+        "cuda_peak_bytes": null
+      }
+    },
+    {
+      "timestamp": 1797834340.5595672,
+      "request_id": "benchmark",
+      "latency_seconds": 0.013212800025939941,
+      "tokens": 8,
+      "memory": {
+        "cpu_rss_bytes": 355426304,
+        "cuda_free_bytes": null,
+        "cuda_peak_bytes": null
+      }
+    },
+    {
+      "timestamp": 1797834340.58756,
+      "request_id": "benchmark",
+      "latency_seconds": 0.011040100012905896,
+      "tokens": 8,
+      "memory": {
+        "cpu_rss_bytes": 362827776,
+        "cuda_free_bytes": null,
+        "cuda_peak_bytes": null
+      }
+    }
+  ],
+  "batch_comparison": {
+    "request_count": 2,
+    "input_lengths": [
+      3,
+      10
+    ],
+    "padding_ratio": 0.35,
+    "fixed_batch_seconds": 0.029640100081451237,
+    "fixed_batch_tokens_per_second": 539.8092434246804,
+    "adaptive_batch_seconds": 0.018788699992001057,
+    "adaptive_batch_tokens_per_second": 851.5756814900288,
+    "adaptive_bucket_sizes": [
+      1,
+      1
+    ],
+    "result_count": 2,
+    "fixed_output_shape": [
+      2,
+      18
+    ],
+    "adaptive_output_shapes": [
+      [
+        11
+      ],
+      [
+        18
+      ]
+    ]
+  }
+}

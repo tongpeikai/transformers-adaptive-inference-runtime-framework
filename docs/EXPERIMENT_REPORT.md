@@ -27,3 +27,7 @@ The raw result `benchmarks/results/tiny-gpt2-cpu-batch-final2.json` also contain
 ## Additional checkpoint audit
 
 `distilgpt2` was also evaluated without quantization using four new tokens and one measured run. Its raw result is `benchmarks/results/distilgpt2-cpu-audit.json`: baseline 47.36 tokens/s versus adaptive 43.65 tokens/s, with identical output IDs. This result is intentionally kept separate from the `tiny-gpt2` batch ratio and is not combined into the headline comparison.
+
+## v1.0.1 measurement refresh
+
+The refreshed raw result `benchmarks/results/tiny-gpt2-v1.0.1.json` uses a locally cached `sshleifer/tiny-gpt2` checkpoint, one warmup per path, five alternating baseline/adaptive measurements, and actual generated-token counts. Baseline median latency was 10.19 ms (P95 11.43 ms; 698.7 tokens/s from the final sample), while adaptive median latency was 10.93 ms (P95 11.05 ms; 600.1 tokens/s from the final sample); output IDs were equal. The two-request workload measured 35% padding and triggered adaptive bucket sizes `[1, 1]`; fixed padded batching measured 539.8 tokens/s versus 851.6 tokens/s for the length-bucketed path. These are short CPU measurements and retain the negative single-request result.
